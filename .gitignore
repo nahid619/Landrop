@@ -1,6 +1,7 @@
 node_modules/
-docs/
 .env
 storage/*
 !storage/.gitkeep
 *.log
+.DS_Store
+Thumbs.db

@@ -1,6 +1,26 @@
-# LANDrop
+# LANDrop 🌐📁
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 A self-hosted local network file & media server. Point it at a folder, run it on one machine, and any device on the same Wi-Fi can browse, preview, stream, and upload files through a browser — no app install, no cloud, no internet required.
+
+> Want access from anywhere, not just your home Wi-Fi? See the [Google Drive-backed version](#) instead — same features, files live in Drive, deployable to the internet.
+
+<!-- 📸 Add a screenshot or GIF of the file browser / live JSX preview here -->
+
+## Table of contents
+
+- [Quick start](#quick-start)
+- [What it does](#what-it-does)
+- [Reliable large uploads](#reliable-large-uploads-chunked--resumable)
+- [Configuration](#configuration)
+- [Security note](#security-note-read-this)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+- [License](#license)
 
 ## Quick start
 
@@ -65,3 +85,8 @@ storage/                  default storage root — this is what gets served
 - No video transcoding — if a browser can't play a file's codec natively, it won't play (still downloadable).
 - JSX/TSX live preview only supports single-file components using `react`/`react-dom` — other imports fall back to source view.
 - Abandoned partial chunked uploads (never resumed) are swept from the system temp folder after 24 hours.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
