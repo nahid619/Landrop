@@ -1,92 +1,93 @@
-# LANDrop 🌐📁
+# LANDrop
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
-[![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+[![Node.js](https://img.shields.io/badge/Node.js-20%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 
-A self-hosted local network file & media server. Point it at a folder, run it on one machine, and any device on the same Wi-Fi can browse, preview, stream, and upload files through a browser — no app install, no cloud, no internet required.
+Share one folder of your computer with every device on your Wi-Fi. Phones, tablets and other computers open it in the browser: look at files, play videos, download and upload. No app on the other devices, no cloud, no internet.
 
-> Want access from anywhere, not just your home Wi-Fi? See the [Google Drive-backed version](#) instead — same features, files live in Drive, deployable to the internet.
+![LANDrop on a computer](docs/home.png)
 
-<!-- 📸 Add a screenshot or GIF of the file browser / live JSX preview here -->
+## Start
 
-## Table of contents
-
-- [Quick start](#quick-start)
-- [What it does](#what-it-does)
-- [Reliable large uploads](#reliable-large-uploads-chunked--resumable)
-- [Configuration](#configuration)
-- [Security note](#security-note-read-this)
-- [Project structure](#project-structure)
-- [Known limitations](#known-limitations)
-- [License](#license)
-
-## Quick start
+You need [Node.js](https://nodejs.org) 20 or newer on one computer (Windows, Mac or Linux).
 
 ```bash
+git clone https://github.com/nahid619/Landrop.git
+cd Landrop
 npm install
 npm start
 ```
 
-Open the printed "On your Wi-Fi" URL from any other device on the same network.
+1. The browser opens by itself. Choose the folder you want to share. LANDrop remembers it.
+2. Press **Connect another device** and scan the code with your phone, or type the address.
+3. To stop, press `Ctrl + C` in the terminal.
 
-## What it does
+If Windows asks about the firewall, allow **Private networks**. Without that, other devices cannot connect.
 
-- **Browse** folders and files, with breadcrumb navigation.
-- **Preview in-browser** — markdown, code, HTML (rendered live, scripts included), PDF, `.docx`, images — no download needed. Opens in a new tab with full screen space (video/images stay in a quick side panel).
-- **Live-render `.jsx` / `.tsx` files** — transpiled in the browser and rendered for real, with working state/interactivity.
-- **Stream video/audio** — HTTP Range requests, so playback starts immediately and seeking jumps straight there.
-- **Upload** — drag-and-drop or file picker, from any device, into the current folder.
-- **Download** — grab the raw file when you want it.
-- **Connect popover** — LAN URL, a generic hostname-based URL, and a QR code for quick phone access.
+<img src="docs/choose.png" alt="Choosing the folder" width="560"> <img src="docs/phone.png" alt="LANDrop on a phone" width="190">
 
-## Reliable large uploads (chunked + resumable)
+## What it can do
 
-Files over 50MB are automatically split into 8MB chunks and uploaded one at a time instead of as a single giant request. This matters because a single multi-GB upload as one HTTP request is fragile — any brief Wi-Fi hiccup, the phone's screen locking, or the browser backgrounding the tab kills the *entire* transfer with nothing to show for it.
+Every type of file can be uploaded and downloaded. These also open in the browser:
 
-With chunking:
-- If one chunk fails, only that chunk retries (up to 5 attempts, with increasing backoff) — not the whole file.
-- If the upload gets interrupted badly enough that even retries don't recover (tab closed, laptop slept, etc.), the failed item in the UI becomes clickable — click it, or just re-drop the same file, and it resumes from wherever the server left off rather than starting over from byte zero.
-- Files under 50MB skip all this and use the simpler original single-request upload, since chunking overhead isn't worth it for anything small.
+| Files | What you see |
+| --- | --- |
+| Pictures, video, audio, PDF | Shown or played at once. Videos start without waiting, and you can jump to any point. |
+| Excel (`.xlsx`), CSV, TSV | A table, with every sheet. Values only, first 1,000 rows. |
+| Word (`.docx`), Markdown | A readable page |
+| ZIP | The list of files inside |
+| HTML | The real page, with its styles and scripts |
+| `.jsx`, `.tsx` | The React component, live. Only `react` and `react-dom` can be imported. |
+| Code, logs and other text | Text with colours |
 
-## Configuration
+PowerPoint, old `.doc` and `.xls`, programs, and videos in a format that the browser does not know get a Download button.
 
-Copy `.env.example` to `.env`:
+**Big files are safe.** Uploads go in small pieces. If the Wi-Fi drops, the upload waits and goes on from the same point. If the page was closed, choose the same file again within 24 hours and it continues. Files with the same name are never overwritten: the new one becomes `photo (1).jpg`.
+
+## Who can see what
+
+- **Everybody on your Wi-Fi can open the shared folder and add files to it. There is no password.** Use LANDrop at home or in the office, not on public Wi-Fi, and do not open its port to the internet.
+- Nothing outside the folder is shared. Hidden files (names that start with a dot) are not shown.
+- Only the computer that runs LANDrop can choose or change the folder.
+- Nobody can delete or change files from the browser.
+- HTML pages and React files from the folder run in a closed box. They cannot read your other files. Because of that, pages that use `localStorage` may not work in the preview.
+
+## Settings
+
+You do not need any. For special cases, copy `.env.example` to `.env`:
+
+| Name | What it does |
+| --- | --- |
+| `PORT` | Uses this port. Without it: 3000, or the next free one. |
+| `STORAGE_ROOT` | Shares this folder without asking first. A folder that you choose in LANDrop wins over it. |
+| `OPEN_BROWSER=0` | Does not open the browser at the start |
+| `ALLOWED_HOSTS` | Extra names for this computer, separated by commas, if you use your own DNS name |
+
+The chosen folder is saved in `landrop.config.json`. Delete that file to start fresh.
+
+## If another device cannot connect
+
+1. Both devices must be on the same Wi-Fi. Guest Wi-Fi often blocks it.
+2. On Windows, allow Node.js for private networks in the firewall settings.
+3. Turn off the VPN on both devices.
+4. Under **Connect another device**, open **It does not open?** and try the other address.
+
+## For developers
+
+```bash
+npm run dev   # starts again after every change
+npm test      # tests for uploads, paths, folder choice and file reading
+```
 
 ```
-PORT=3000
-STORAGE_ROOT=./storage
+server.js         start, port, opens the browser
+src/app.js        puts everything together, rules for the browser
+src/routes/       state, host (choose the folder), files, preview, stream, upload
+src/lib/          safe paths and names, network address, folder window, Excel, ZIP, CSV
+src/middleware/   checks where a request comes from, error messages
+public/           the pages: plain HTML, CSS and JavaScript, no build step
 ```
-
-## Security note (read this)
-
-Built for a **trusted home/local network**, not the internet. No login system — anyone who can reach the server's IP on your Wi-Fi can browse, preview, and upload. Don't port-forward this or expose it outside your LAN.
-
-## Project structure
-
-```
-server.js                entry point
-src/lib/safePath.js       path validation — keeps every route inside STORAGE_ROOT
-src/lib/rangeStream.js    HTTP Range request handling (video/audio streaming)
-src/lib/renderers.js      markdown/docx → HTML conversion
-src/lib/fileTypes.js      extension → preview-category mapping
-src/routes/upload.js      single-shot upload (small files) + chunked upload with retry/resume (large files)
-src/routes/               /api/files, /api/preview, /api/stream, /api/download, /api/upload
-public/js/upload.js       client-side chunking, retry, and resume logic
-public/                   rest of the frontend (vanilla HTML/CSS/JS, no build step)
-storage/                  default storage root — this is what gets served
-```
-
-## Known limitations
-
-- No authentication — LAN-trust model only.
-- No file deletion or folder creation from the UI.
-- No video transcoding — if a browser can't play a file's codec natively, it won't play (still downloadable).
-- JSX/TSX live preview only supports single-file components using `react`/`react-dom` — other imports fall back to source view.
-- Abandoned partial chunked uploads (never resumed) are swept from the system temp folder after 24 hours.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
-
+MIT, see [LICENSE](LICENSE).

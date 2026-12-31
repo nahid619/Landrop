@@ -1,124 +1,99 @@
-// Global-ish shared state, kept simple since this is a small vanilla-JS app.
-const AppState = {
-  currentPath: '', // relative path from storage root, '' = root
-};
+const App = { path: '', share: '', name: 'Files', isHost: false };
 
-const ICONS = {
-  folder: '▸', markdown: 'MD', code: '</>', jsx: '⚛', html: '</>', docx: 'DOC',
-  pdf: 'PDF', image: 'IMG', video: '▶', audio: '♪', other: '?',
-};
+const ICONS = { folder: '', markdown: 'MD', code: '</>', jsx: 'JSX', html: 'HTM', docx: 'DOC', sheet: 'XLS', table: 'CSV', zip: 'ZIP', pdf: 'PDF', image: 'IMG', video: '▶', audio: '♪', other: '•' };
+const IN_PANEL = ['image', 'video'];
 
-function formatBytes(bytes) {
-  if (bytes === null || bytes === undefined) return '—';
-  if (bytes === 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
+const Browser = (function browser() {
+  const list = document.getElementById('fileList');
+  const header = document.getElementById('listHeader');
+  const footnote = document.getElementById('footnote');
+  const crumbs = document.getElementById('breadcrumb');
+  let last = '';
+  let ask = 0;
 
-function formatDate(iso) {
-  const d = new Date(iso);
-  const now = new Date();
-  const diffMs = now - d;
-  const diffMins = Math.floor(diffMs / 60000);
-  if (diffMins < 1) return 'just now';
-  if (diffMins < 60) return `${diffMins}m ago`;
-  const diffHrs = Math.floor(diffMins / 60);
-  if (diffHrs < 24) return `${diffHrs}h ago`;
-  const diffDays = Math.floor(diffHrs / 24);
-  if (diffDays < 14) return `${diffDays}d ago`;
-  return d.toLocaleDateString();
-}
-
-function renderBreadcrumb(relativePath) {
-  const breadcrumbEl = document.getElementById('breadcrumb');
-  const parts = relativePath ? relativePath.split('/').filter(Boolean) : [];
-
-  let html = `<span class="crumb ${parts.length === 0 ? 'current' : ''}" data-path="">storage</span>`;
-  let accum = '';
-  parts.forEach((part, i) => {
-    accum = accum ? `${accum}/${part}` : part;
-    const isLast = i === parts.length - 1;
-    html += `<span class="sep">/</span><span class="crumb ${isLast ? 'current' : ''}" data-path="${accum}">${part}</span>`;
-  });
-
-  breadcrumbEl.innerHTML = html;
-  breadcrumbEl.querySelectorAll('.crumb').forEach((el) => {
-    el.addEventListener('click', () => loadFolder(el.dataset.path));
-  });
-}
-
-async function loadFolder(relativePath) {
-  const listEl = document.getElementById('fileList');
-  const footnoteEl = document.getElementById('footnote');
-  AppState.currentPath = relativePath;
-  renderBreadcrumb(relativePath);
-
-  listEl.innerHTML = `<div class="preview-loading">loading…</div>`;
-
-  try {
-    const res = await fetch(`/api/files?path=${encodeURIComponent(relativePath)}`);
-    const data = await res.json();
-
-    if (!res.ok) {
-      listEl.innerHTML = `<div class="preview-error">${data.error || 'Could not load this folder.'}</div>`;
-      return;
-    }
-
-    if (data.items.length === 0) {
-      listEl.innerHTML = `
-        <div class="empty-state">
-          <div class="glyph">∅</div>
-          <div>This folder is empty.</div>
-          <div style="margin-top:4px;font-size:12px;">Upload something to get started.</div>
-        </div>`;
-      footnoteEl.textContent = '';
-      return;
-    }
-
-    const folderCount = data.items.filter((i) => i.type === 'folder').length;
-    const fileCount = data.items.length - folderCount;
-    footnoteEl.textContent = `${folderCount} folder${folderCount !== 1 ? 's' : ''}, ${fileCount} file${fileCount !== 1 ? 's' : ''} · streaming enabled (Range requests)`;
-
-    listEl.innerHTML = data.items.map((item, i) => {
-      const iconGlyph = ICONS[item.category] || '?';
-      const iconClass = `icon-${item.category}`;
-      return `
-        <div class="file-row" data-index="${i}" data-type="${item.type}" data-name="${escapeHtml(item.name)}" data-category="${item.category}">
-          <div class="file-name-cell">
-            <div class="file-icon ${iconClass}">${iconGlyph}</div>
-            <div class="file-name">${escapeHtml(item.name)}</div>
-          </div>
-          <div class="file-meta">${item.type === 'folder' ? '—' : formatBytes(item.size)}</div>
-          <div class="file-meta date-col">${formatDate(item.modifiedAt)}</div>
-          <div class="row-more">
-            ${item.type === 'file' ? '<div class="signal-bar"><span></span><span></span><span></span><span></span><span></span></div>' : ''}
-          </div>
-        </div>`;
-    }).join('');
-
-    listEl.querySelectorAll('.file-row').forEach((row) => {
-      row.addEventListener('click', () => {
-        const name = row.dataset.name;
-        const type = row.dataset.type;
-        const category = row.dataset.category;
-        const childPath = relativePath ? `${relativePath}/${name}` : name;
-        if (type === 'folder') {
-          loadFolder(childPath);
-        } else if (category === 'video' || category === 'image') {
-          openPreview(childPath, name);
-        } else {
-          window.open(`/preview.html?path=${encodeURIComponent(childPath)}`, '_blank');
-        }
-      });
+  function drawCrumbs() {
+    const parts = App.path ? App.path.split('/') : [];
+    const nodes = [];
+    [App.name, ...parts].forEach((name, i) => {
+      const path = parts.slice(0, i).join('/');
+      if (i) nodes.push(el('span', { class: 'sep', 'aria-hidden': 'true' }, '/'));
+      nodes.push(i === parts.length ? el('span', { class: 'crumb current', 'aria-current': 'page' }, name) : el('a', { class: 'crumb', href: folderLink(path), onclick: (e) => follow(e, path) }, name));
     });
-  } catch (err) {
-    listEl.innerHTML = `<div class="preview-error">Could not reach the server. Is it still running?</div>`;
+    crumbs.replaceChildren(...nodes);
+    document.title = parts.length ? `${parts[parts.length - 1]} - LANDrop` : 'LANDrop';
   }
-}
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+  // A normal click stays on the page. Ctrl, Shift and the middle button do what they always do.
+  const normalClick = (e) => e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  function follow(e, path) { if (normalClick(e)) { e.preventDefault(); go(path); } }
+
+  function row(item) {
+    const path = joinPath(App.path, item.name);
+    const folder = item.type === 'folder';
+    const panel = IN_PANEL.includes(item.category);
+    return el('a', {
+      class: 'file-row',
+      href: folder ? folderLink(path) : previewLink(path),
+      target: folder || panel ? null : '_blank',
+      'data-path': path,
+      onclick: (e) => { if (folder) follow(e, path); else if (panel && normalClick(e)) { e.preventDefault(); Panel.open(path, item.name); } },
+    },
+    el('span', { class: 'file-name-cell' }, el('span', { class: `file-icon icon-${item.category}`, 'aria-hidden': 'true' }, ICONS[item.category] ?? '•'), el('span', { class: 'file-name' }, item.name)),
+    el('span', { class: 'file-meta' }, folder ? '' : formatBytes(item.size)),
+    el('span', { class: 'file-meta date-col', title: new Date(item.modifiedAt).toLocaleString() }, formatDate(item.modifiedAt)));
+  }
+
+  function draw(items) {
+    header.hidden = !items.length;
+    if (!items.length) {
+      list.replaceChildren(el('div', { class: 'state' }, el('div', { class: 'glyph', 'aria-hidden': 'true' }, '∅'), el('p', {}, 'This folder is empty. Drop files here or press Upload.')));
+      footnote.textContent = '';
+      return;
+    }
+    const folders = items.filter((i) => i.type === 'folder').length;
+    const files = items.length - folders;
+    footnote.textContent = [folders && `${folders} folder${folders === 1 ? '' : 's'}`, files && `${files} file${files === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+    list.replaceChildren(...items.map(row));
+    Panel.mark();
+  }
+
+  /** Loads the folder. `quiet`: only draw again when something changed, so the list does not jump. */
+  async function load(quiet = false) {
+    const mine = ++ask;
+    if (!quiet) { last = ''; drawCrumbs(); list.replaceChildren(el('div', { class: 'state' }, 'Loading…')); header.hidden = true; footnote.textContent = ''; }
+    try {
+      const data = await api(`/api/files?path=${encodeURIComponent(App.path)}`);
+      if (mine !== ask) return; // another folder was opened in the meantime
+      if (data.share !== App.share) return void startApp(); // the shared folder was changed
+      const now = JSON.stringify(data.items);
+      if (now === last) return;
+      last = now;
+      const top = list.scrollTop;
+      const focused = document.activeElement?.dataset?.path;
+      draw(data.items);
+      if (quiet) {
+        list.scrollTop = top;
+        if (focused) list.querySelector(`[data-path="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+      }
+    } catch (err) {
+      if (mine !== ask) return;
+      if (err.data?.noFolder) return void startApp();
+      if (quiet && err.offline) return;
+      last = '';
+      header.hidden = true;
+      footnote.textContent = '';
+      list.replaceChildren(el('div', { class: 'state', role: 'alert' }, el('div', { class: 'glyph', 'aria-hidden': 'true' }, '!'), el('p', {}, err.message),
+        el('button', { type: 'button', class: 'btn', onclick: () => (err.status === 404 && App.path ? go(parentPath(App.path)) : load()) }, err.status === 404 && App.path ? 'Go to the folder above' : 'Try again')));
+    }
+  }
+
+  function go(path, remember = true) {
+    App.path = path;
+    if (remember) history.pushState(null, '', folderLink(path));
+    Panel.close();
+    return load();
+  }
+  addEventListener('popstate', () => { if (!document.getElementById('main').hidden) go(pathFromAddress(), false); });
+
+  return { go, load };
+}());

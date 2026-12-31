@@ -2,80 +2,31 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LANDrop — Preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#15181F">
+<title>Preview - LANDrop</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/js/vendor/highlight.min.css">
-<style>
-  body { overflow: auto; height: auto; min-height: 100vh; }
-  .page-topbar {
-    height: 56px; display: flex; align-items: center; justify-content: space-between;
-    padding: 0 20px; border-bottom: 1px solid var(--border); background: var(--surface);
-    position: sticky; top: 0; z-index: 10;
-  }
-  .page-topbar .left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-  .back-link {
-    font-family: var(--mono); font-size: 13px; color: var(--text-dim);
-    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
-  }
-  .back-link:hover { color: var(--accent); }
-  .page-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .page-sub { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
-  .page-content {
-    max-width: 1100px; margin: 0 auto; padding: 28px 24px 60px;
-  }
-  /* "Full-bleed" mode — for html/jsx/pdf, the preview should feel like the
-     actual page, not a bordered window floating inside another window.
-     Applied dynamically via JS based on the file's preview type. */
-  .page-content.full-bleed {
-    max-width: none; margin: 0; padding: 0;
-    height: calc(100vh - 56px);
-    display: flex; flex-direction: column;
-  }
-  .page-content.full-bleed .html-toggle,
-  .page-content.full-bleed .jsx-preview-status {
-    padding: 10px 16px 8px; margin: 0; flex-shrink: 0;
-  }
-  .page-content.full-bleed .media-preview,
-  .page-content.full-bleed #jsxRenderArea,
-  .page-content.full-bleed #htmlRenderArea {
-    flex: 1; min-height: 0; overflow: auto;
-  }
-  .page-content.full-bleed .media-preview iframe,
-  .page-content.full-bleed #jsxRenderArea iframe,
-  .page-content.full-bleed #htmlRenderArea iframe {
-    width: 100%; height: 100%; border: none; border-radius: 0; display: block;
-  }
-  .page-content.full-bleed .code-block { height: 100%; border-radius: 0; border: none; margin: 0; }
-
-  /* Non-full-bleed previews (markdown/code/docx/audio/unsupported) keep the
-     comfortable, width-capped reading layout. */
-  .page-content:not(.full-bleed) .media-preview iframe {
-    width: 100%; min-height: 80vh; border: 1px solid var(--border); border-radius: var(--radius); background: #fff;
-  }
-  .page-content:not(.full-bleed) .media-preview img { max-width: 100%; border-radius: var(--radius); }
-  .page-content:not(.full-bleed) .media-preview audio { width: 100%; }
-</style>
 </head>
-<body>
+<body class="page">
 
-<div class="page-topbar">
-  <div class="left">
-    <a class="back-link" href="/">← storage</a>
-    <div>
-      <div class="page-title" id="pageTitle">Loading…</div>
-      <div class="page-sub" id="pageSub"></div>
-    </div>
+<header class="topbar">
+  <a class="back-link" id="backLink" href="/"><span aria-hidden="true">←</span> <span id="backName">All files</span></a>
+  <div class="page-names">
+    <h1 class="page-title" id="pageTitle">Loading…</h1>
+    <div class="page-sub" id="pageSub"></div>
   </div>
-  <a class="btn" id="pageDownloadBtn" download>↓ Download</a>
-</div>
+  <a class="btn btn-primary" id="pageDownload" download>Download</a>
+</header>
 
-<div class="page-content" id="pageContent">
-  <div class="preview-loading">fetching preview…</div>
-</div>
+<main class="page-content" id="pageContent"><div class="state">Opening the file…</div></main>
 
 <script src="/js/vendor/highlight.min.js"></script>
-<script src="/js/jsxPreview.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/cleanHtml.js"></script>
+<script src="/js/render.js"></script>
 <script src="/js/previewPage.js"></script>
 </body>
 </html>

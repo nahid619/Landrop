@@ -1,78 +1,47 @@
-const connectBtn = document.getElementById('connectBtn');
-const connectPopover = document.getElementById('connectPopover');
-const connectUrlEl = document.getElementById('connectUrl');
-const connectQrEl = document.getElementById('connectQr');
-const copyUrlBtn = document.getElementById('copyUrlBtn');
-const connectHostnameUrlEl = document.getElementById('connectHostnameUrl');
-const copyHostnameUrlBtn = document.getElementById('copyHostnameUrlBtn');
+(function connect() {
+  const button = document.getElementById('connectBtn');
+  const box = document.getElementById('connectPopover');
 
-let serverInfoLoaded = false;
-
-async function loadServerInfo() {
-  if (serverInfoLoaded) return;
-  try {
-    const res = await fetch('/api/server-info');
-    const data = await res.json();
-    connectUrlEl.textContent = data.lanUrl;
-    connectHostnameUrlEl.textContent = data.hostnameUrl || 'Not available';
-    if (data.qrDataUrl) connectQrEl.src = data.qrDataUrl;
-    serverInfoLoaded = true;
-  } catch (err) {
-    connectUrlEl.textContent = 'Could not load server address.';
-    connectHostnameUrlEl.textContent = '—';
+  function copyButton(text, label) {
+    const b = el('button', { type: 'button', class: 'btn' }, label);
+    b.addEventListener('click', async () => {
+      b.textContent = (await copyText(text)) ? 'Copied' : 'Not possible here, select the address';
+      setTimeout(() => { b.textContent = label; }, 2000);
+    });
+    return b;
   }
-}
 
-connectBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  const isOpen = connectPopover.classList.toggle('open');
-  if (isOpen) loadServerInfo();
-});
-
-document.addEventListener('click', (e) => {
-  if (!connectPopover.contains(e.target) && e.target !== connectBtn) {
-    connectPopover.classList.remove('open');
+  function show({ links, hostnameUrl }) {
+    if (!links.length) return box.replaceChildren(el('p', {}, 'This computer is not in a network. Connect it to your Wi-Fi and open this again.'));
+    const qr = el('img', { class: 'connect-qr', alt: 'QR code with the address', width: '200', height: '200' });
+    const url = el('div', { class: 'connect-url' });
+    const copy = el('div', { class: 'connect-copy' });
+    const pick = (link) => {
+      if (link.qrDataUrl) qr.src = link.qrDataUrl;
+      url.textContent = link.url;
+      copy.replaceChildren(copyButton(link.url, 'Copy address'));
+    };
+    pick(links[0]);
+    box.replaceChildren(
+      el('p', {}, 'Scan this with your phone, or type the address in a browser on the same Wi-Fi.'),
+      qr, url, copy,
+      el('details', {}, el('summary', {}, 'It does not open?'),
+        el('ul', {},
+          el('li', {}, 'Both devices must be on the same Wi-Fi. Guest Wi-Fi often blocks it.'),
+          el('li', {}, 'If Windows asked about the firewall, LANDrop needs "Private networks" allowed.'),
+          ...links.slice(1).map((l) => el('li', {}, 'Try this address: ', el('button', { type: 'button', class: 'link', onclick: () => pick(l) }, l.url))),
+          el('li', {}, 'Or by name: ', el('span', { class: 'mono' }, hostnameUrl)))));
   }
-});
 
-// navigator.clipboard only exists in "secure contexts" — HTTPS, or
-// http://localhost. Since this app is normally reached over plain HTTP on
-// a LAN IP, that API is unavailable, so we need a fallback that works
-// without it (the old textarea + execCommand trick has no such restriction).
-async function copyToClipboard(text) {
-  if (window.isSecureContext && navigator.clipboard) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (err) {
-      // fall through to the legacy method below
-    }
+  async function open() {
+    box.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    if (!box.childNodes.length) box.append(el('p', {}, 'Looking for the address…'));
+    try { show(await api('/api/server-info')); } catch (err) { box.replaceChildren(el('p', {}, err.message)); } // asked every time: the address changes with the Wi-Fi
   }
-  try {
-    const textarea = document.createElement('textarea');
-    textarea.value = text;
-    textarea.setAttribute('readonly', '');
-    textarea.style.position = 'fixed';
-    textarea.style.left = '-9999px';
-    document.body.appendChild(textarea);
-    textarea.select();
-    textarea.setSelectionRange(0, textarea.value.length);
-    const ok = document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return ok;
-  } catch (err) {
-    return false;
-  }
-}
+  function close() { box.hidden = true; button.setAttribute('aria-expanded', 'false'); }
 
-copyUrlBtn.addEventListener('click', async () => {
-  const ok = await copyToClipboard(connectUrlEl.textContent);
-  copyUrlBtn.textContent = ok ? 'Copied!' : 'Could not copy — select the link manually';
-  setTimeout(() => { copyUrlBtn.textContent = 'Copy link'; }, 2000);
-});
-
-copyHostnameUrlBtn.addEventListener('click', async () => {
-  const ok = await copyToClipboard(connectHostnameUrlEl.textContent);
-  copyHostnameUrlBtn.textContent = ok ? 'Copied!' : 'Could not copy — select the link manually';
-  setTimeout(() => { copyHostnameUrlBtn.textContent = 'Copy generic link'; }, 2000);
-});
+  button.addEventListener('click', () => (box.hidden ? open() : close()));
+  document.addEventListener('pointerdown', (e) => { if (!box.hidden && !box.contains(e.target) && !button.contains(e.target)) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) { close(); button.focus(); } });
+}());

@@ -2,90 +2,75 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#15181F">
 <title>LANDrop</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/style.css">
-<link rel="stylesheet" href="/js/vendor/highlight.min.css">
 </head>
-<body>
+<body class="app">
 
-<div class="topbar">
-  <div class="brand">
-    <div class="brand-mark"></div>
+<header class="topbar">
+  <a class="brand" href="/">
+    <span class="brand-mark"></span>
     <span class="brand-name">LANDrop</span>
-    <span class="brand-sub">/ media &amp; file share</span>
-  </div>
-  <button class="host-status" id="connectBtn">
-    <span class="status-dot"></span>
-    <span class="status-text">connect from another device</span>
+    <span class="brand-sub">media &amp; file share</span>
+  </a>
+  <button class="connect-btn" id="connectBtn" type="button" aria-expanded="false" aria-controls="connectPopover">
+    <span class="status-dot" aria-hidden="true"></span>
+    <span class="connect-long">Connect another device</span>
+    <span class="connect-short">Connect</span>
   </button>
-</div>
+</header>
 
-<div class="connect-popover" id="connectPopover">
-  <div class="connect-popover-inner">
-    <div class="connect-label">Scan to open on your phone, or type this into any browser on the same Wi-Fi:</div>
-    <img id="connectQr" class="connect-qr" alt="QR code for server link">
-    <div class="connect-url" id="connectUrl">loading…</div>
-    <button class="btn" id="copyUrlBtn" style="width:100%;justify-content:center;margin-top:8px;">Copy link</button>
-    <div class="connect-alt-label">Or, if that doesn't work, try the generic hostname link:</div>
-    <div class="connect-url connect-url-alt" id="connectHostnameUrl">loading…</div>
-    <button class="btn" id="copyHostnameUrlBtn" style="width:100%;justify-content:center;margin-top:8px;">Copy generic link</button>
-  </div>
-</div>
+<section class="connect-popover" id="connectPopover" aria-label="Connect another device" hidden></section>
 
-<div class="layout">
-  <div class="main" id="main">
+<main class="layout" id="layout">
+  <section class="chooser" id="chooser" hidden></section>
 
+  <section class="main" id="main" hidden>
     <div class="toolbar">
-      <div class="breadcrumb" id="breadcrumb"></div>
+      <nav class="breadcrumb" id="breadcrumb" aria-label="Folder"></nav>
       <div class="toolbar-actions">
-        <button class="btn" id="toggleUpload">↑ Upload</button>
+        <button class="btn" id="changeFolder" type="button" hidden>Change folder</button>
+        <button class="btn btn-primary" id="uploadBtn" type="button">Upload</button>
+        <input type="file" id="fileInput" multiple hidden>
       </div>
     </div>
-
-    <div class="dropzone" id="dropzone" style="display:none;">
-      <div class="dropzone-icon">↑</div>
-      <div>
-        <strong>Drag files here</strong> or <span class="dropzone-browse" id="dropzoneBrowse" style="text-decoration:underline;cursor:pointer;">click to choose</span> —
-        they'll be saved into the current folder. Any file type works, including files several GB in size.
-      </div>
-      <input type="file" id="fileInput" multiple style="display:none;">
-    </div>
-
-    <div id="uploadProgressList" class="upload-progress-list"></div>
-
-    <div class="list-header">
-      <span>Name</span>
-      <span>Size</span>
-      <span class="date-col">Modified</span>
-      <span></span>
-    </div>
-
+    <div class="notice" id="notice" role="status" hidden></div>
+    <div class="uploads" id="uploads" aria-label="Uploads"></div>
+    <div class="list-header" id="listHeader" aria-hidden="true"><span>Name</span><span>Size</span><span class="date-col">Changed</span></div>
     <div class="file-list" id="fileList"></div>
-
     <div class="footnote" id="footnote"></div>
-  </div>
+  </section>
 
-  <div class="preview-panel" id="previewPanel">
-    <div class="resize-handle" id="resizeHandle" title="Drag to resize"></div>
+  <aside class="preview-panel" id="previewPanel" aria-label="Preview" inert>
+    <div class="resize-handle" id="resizeHandle" title="Drag to make it wider"></div>
     <div class="preview-header">
-      <div>
-        <div class="preview-title" id="previewTitle">filename.ext</div>
+      <div class="preview-names">
+        <h2 class="preview-title" id="previewTitle"></h2>
         <div class="preview-sub" id="previewSub"></div>
       </div>
-      <button class="preview-close" id="closePreview">✕</button>
+      <button class="icon-btn" id="closePreview" type="button" aria-label="Close preview">✕</button>
     </div>
     <div class="preview-body" id="previewBody"></div>
     <div class="preview-actions">
-      <a class="btn" id="downloadBtn" download>↓ Download</a>
+      <a class="btn" id="openFull">Open in full page</a>
+      <a class="btn btn-primary" id="panelDownload" download>Download</a>
     </div>
-  </div>
-</div>
+  </aside>
+</main>
 
-<script src="/js/vendor/highlight.min.js"></script>
+<div class="drop-hint" id="dropHint" hidden><div>Drop the files to upload them into <strong id="dropFolder"></strong></div></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/cleanHtml.js"></script>
+<script src="/js/render.js"></script>
 <script src="/js/connectInfo.js"></script>
+<script src="/js/folderChooser.js"></script>
 <script src="/js/fileBrowser.js"></script>
-<script src="/js/preview.js"></script>
+<script src="/js/previewPanel.js"></script>
 <script src="/js/upload.js"></script>
 <script src="/js/app.js"></script>
 </body>

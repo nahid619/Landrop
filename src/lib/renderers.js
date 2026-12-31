@@ -1,15 +1,8 @@
 const { marked } = require('marked');
 const mammoth = require('mammoth');
 
-marked.setOptions({ breaks: true, gfm: true });
-
-function markdownToHtml(markdownText) {
-  return marked.parse(markdownText);
-}
-
-async function docxToHtml(buffer) {
-  const result = await mammoth.convertToHtml({ buffer });
-  return result.value;
-}
+// The browser cleans the result before it shows it (public/js/cleanHtml.js).
+const markdownToHtml = (text) => marked.parse(text.replace(/^\ufeff/, '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, ''), { breaks: true, gfm: true });
+const docxToHtml = async (file) => (await mammoth.convertToHtml({ path: file })).value;
 
 module.exports = { markdownToHtml, docxToHtml };

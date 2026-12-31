@@ -1,71 +1,53 @@
-require('dotenv').config();
-
-const express = require('express');
 const path = require('path');
-const fs = require('fs');
-const os = require('os');
-const QRCode = require('qrcode');
+require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
 
-const createFilesRouter = require('./src/routes/files');
-const createPreviewRouter = require('./src/routes/preview');
-const createStreamRouter = require('./src/routes/stream');
-const createUploadRouter = require('./src/routes/upload');
-const { errorHandler } = require('./src/middleware/errorHandler');
+const { spawn } = require('child_process');
+const { createApp } = require('./src/app');
+const { createShare } = require('./src/lib/share');
+const { bestAddress } = require('./src/lib/network');
 
-const PORT = parseInt(process.env.PORT, 10) || 3000;
-const STORAGE_ROOT = path.resolve(process.env.STORAGE_ROOT || './storage');
+const wantedPort = parseInt(process.env.PORT, 10);
+const firstPort = wantedPort || 3000;
+const share = createShare({
+  configFile: path.join(__dirname, 'landrop.config.json'),
+  envFolder: process.env.STORAGE_ROOT ? path.resolve(__dirname, process.env.STORAGE_ROOT) : null,
+});
+const app = createApp({ share, storageFolder: path.join(__dirname, 'storage') });
 
-if (!fs.existsSync(STORAGE_ROOT)) {
-  fs.mkdirSync(STORAGE_ROOT, { recursive: true });
-  console.log(`Created storage folder at ${STORAGE_ROOT}`);
-}
-
-const app = express();
-
-app.use(express.static(path.join(__dirname, 'public')));
-
-app.use('/api/files', createFilesRouter(STORAGE_ROOT));
-app.use('/api/preview', createPreviewRouter(STORAGE_ROOT));
-app.use('/api', createStreamRouter(STORAGE_ROOT)); // /api/stream, /api/download
-app.use('/api/upload', createUploadRouter(STORAGE_ROOT));
-
-app.get('/api/server-info', async (req, res) => {
-  const lanUrl = getLanUrl(PORT);
-  const hostnameUrl = `http://${os.hostname()}.local:${PORT}`;
+function openBrowser(url) {
+  if (process.argv.includes('--no-open') || process.env.OPEN_BROWSER === '0') return;
+  if (process.platform === 'linux' && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return;
+  const [cmd, args] = process.platform === 'win32' ? ['explorer.exe', [url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try {
-    const qrDataUrl = await QRCode.toDataURL(lanUrl, { margin: 1, width: 320 });
-    res.json({ lanUrl, hostnameUrl, qrDataUrl });
-  } catch (err) {
-    res.json({ lanUrl, hostnameUrl, qrDataUrl: null });
-  }
-});
-
-app.use(errorHandler);
-
-function getLanUrl(port) {
-  const interfaces = os.networkInterfaces();
-  for (const name of Object.keys(interfaces)) {
-    for (const iface of interfaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) {
-        return `http://${iface.address}:${port}`;
-      }
-    }
-  }
-  return `http://localhost:${port}`;
+    const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+    child.on('error', () => {}); // no browser: the address is printed anyway
+    child.unref();
+  } catch { /* same */ }
 }
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-  console.log('\n  LANDrop is running.\n');
-  console.log(`  On this machine:  http://localhost:${PORT}`);
-  console.log(`  On your Wi-Fi:    ${getLanUrl(PORT)}`);
-  console.log(`  Storage folder:   ${STORAGE_ROOT}\n`);
-  console.log('  Open the Wi-Fi URL on any other device on the same network to connect.\n');
-});
-
-// Large-file uploads/downloads are now chunked (see src/routes/upload.js),
-// so individual requests should stay short — but these are relaxed anyway
-// as cheap insurance against Node closing a connection mid-transfer on a
-// slow Wi-Fi link. 0 disables Node's request/socket timeout entirely.
-server.timeout = 0;
-server.keepAliveTimeout = 120000; // 2 minutes between requests on a kept-alive connection
-server.headersTimeout = 125000; // must be greater than keepAliveTimeout
+function listen(port) {
+  const server = app.listen(port, '0.0.0.0');
+  server.on('listening', async () => {
+    app.locals.port = port;
+    const url = `http://localhost:${port}`;
+    const lan = await bestAddress();
+    console.log('\n  LANDrop is running.\n');
+    console.log(`  On this computer:  ${url}`);
+    console.log(`  On your Wi-Fi:     ${lan ? `http://${lan}:${port}` : 'no network found'}`);
+    console.log(`  Shared folder:     ${share.folder() || 'not chosen yet, open LANDrop on this computer'}\n`);
+    console.log('  Anybody on the same Wi-Fi can open the shared folder. Press Ctrl + C to stop.\n');
+    openBrowser(url);
+  });
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE' && !wantedPort && port < firstPort + 20) return listen(port + 1);
+    if (err.code === 'EADDRINUSE') console.error(`\n  Port ${port} is already in use. Close the other program, or set another PORT in the .env file.\n`);
+    else console.error(`\n  LANDrop could not start: ${err.message}\n`);
+    process.exit(1);
+  });
+  // A big file on slow Wi-Fi can take long. Node must not cut the connection.
+  server.requestTimeout = 0;
+  server.timeout = 0;
+  server.keepAliveTimeout = 120000;
+  server.headersTimeout = 125000;
+}
+listen(firstPort);

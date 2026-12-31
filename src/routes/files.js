@@ -1,53 +1,35 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { resolveExistingSafePath } = require('../lib/safePath');
+const { fail, run } = require('../middleware/errorHandler');
+const { existing, isHidden } = require('../lib/safePath');
 const { categoryFor } = require('../lib/fileTypes');
 
-function createFilesRouter(storageRoot) {
+module.exports = function createFilesRouter(share) {
   const router = express.Router();
 
-  router.get('/', (req, res) => {
-    const relativePath = req.query.path || '';
-    const resolved = resolveExistingSafePath(storageRoot, relativePath);
+  router.get('/', run(async (req, res) => {
+    const relative = req.query.path || '';
+    const { full, stat } = await existing(share, relative);
+    if (!stat.isDirectory()) throw fail(400, 'This path is a file, not a folder.');
 
-    if (!resolved.ok) {
-      return res.status(resolved.notFound ? 404 : 400).json({ error: resolved.error });
+    let names;
+    try { names = (await fs.promises.readdir(full)).filter((n) => !isHidden(n)); } catch { throw fail(403, 'LANDrop is not allowed to open this folder.'); }
+
+    const items = [];
+    for (let i = 0; i < names.length; i += 100) {
+      const part = await Promise.all(names.slice(i, i + 100).map(async (name) => {
+        // A broken shortcut or a locked file must not break the whole list.
+        const s = await fs.promises.stat(path.join(full, name)).catch(() => null);
+        if (!s || !(s.isDirectory() || s.isFile())) return null;
+        const folder = s.isDirectory();
+        return { name, type: folder ? 'folder' : 'file', category: folder ? 'folder' : categoryFor(name), size: folder ? null : s.size, modifiedAt: s.mtime };
+      }));
+      items.push(...part.filter(Boolean));
     }
-    if (!resolved.stat.isDirectory()) {
-      return res.status(400).json({ error: 'That path is a file, not a folder.' });
-    }
-
-    let entries;
-    try {
-      entries = fs.readdirSync(resolved.absolutePath, { withFileTypes: true });
-    } catch (err) {
-      return res.status(500).json({ error: 'Could not read that folder.' });
-    }
-
-    const items = entries
-      .filter((entry) => !entry.name.startsWith('.'))
-      .map((entry) => {
-        const entryAbsolutePath = path.join(resolved.absolutePath, entry.name);
-        const stat = fs.statSync(entryAbsolutePath);
-        const isDirectory = entry.isDirectory();
-        return {
-          name: entry.name,
-          type: isDirectory ? 'folder' : 'file',
-          category: isDirectory ? 'folder' : categoryFor(entry.name),
-          size: isDirectory ? null : stat.size,
-          modifiedAt: stat.mtime,
-        };
-      })
-      .sort((a, b) => {
-        if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
-        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-      });
-
-    res.json({ path: relativePath, items });
-  });
+    items.sort((a, b) => (a.type !== b.type ? (a.type === 'folder' ? -1 : 1) : a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })));
+    res.json({ path: relative, share: share.id(), items });
+  }));
 
   return router;
-}
-
-module.exports = createFilesRouter;
+};
