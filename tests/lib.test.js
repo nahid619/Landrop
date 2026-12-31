@@ -2,6 +2,7 @@ const assert = require('node:assert');
 const { test } = require('node:test');
 const { cleanName, attachment } = require('../src/lib/names');
 const { sortAddresses } = require('../src/lib/network');
+const { showNumber } = require('../src/lib/sheet');
 const { decode, parseTable } = require('../src/lib/text');
 const { markdownToHtml } = require('../src/lib/renderers');
 
@@ -43,4 +44,10 @@ test('text in different encodings, and no text at all', () => {
 
 test('Markdown', () => {
   assert.match(markdownToHtml('---\ntitle: x\n---\n# Hi'), /^<h1>Hi/);
+});
+
+test('numbers from Excel keep every digit', () => {
+  assert.strictEqual(showNumber('8801712345678', '', false), '8801712345678'); // a phone number
+  assert.strictEqual(showNumber('0.30000000000000004', '', false), '0.3');
+  assert.strictEqual(showNumber('46387', 'yyyy-mm-dd', false), '2026-12-31');
 });

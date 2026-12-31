@@ -1,6 +1,6 @@
 {
   "name": "landrop",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A local network file & media server: browse, preview, stream and upload files from any device on the same Wi-Fi.",
   "main": "server.js",
   "type": "commonjs",

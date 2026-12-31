@@ -26,7 +26,7 @@ function column(ref) {
 }
 
 /** Shows a number the way Excel does: dates, percent, decimals. */
-function number(value, format, from1904) {
+function showNumber(value, format, from1904) {
   const n = Number(value);
   if (!Number.isFinite(n)) return value;
   const f = (format || '').split(';')[0].replace(/\[[^\]]*\]/g, '').replace(/"[^"]*"|\\./g, '');
@@ -43,7 +43,7 @@ function number(value, format, from1904) {
   const fixed = decimals ? decimals[1].length : /0/.test(f) ? 0 : null;
   const thousands = /#,#*0/.test(f);
   // Without a format: hide the tiny errors of computer numbers (0.1 + 0.2).
-  const out = fixed === null ? String(Number(x.toPrecision(12))) : x.toLocaleString('en-US', { minimumFractionDigits: fixed, maximumFractionDigits: fixed, useGrouping: thousands });
+  const out = fixed === null ? String(Number(x.toPrecision(15))) : x.toLocaleString('en-US', { minimumFractionDigits: fixed, maximumFractionDigits: fixed, useGrouping: thousands });
   return percent ? `${out}%` : out;
 }
 
@@ -94,7 +94,7 @@ async function readSheets(file, maxRows) {
         else if (type === 'b') out = value === '1' ? 'TRUE' : 'FALSE';
         else if (type === 'str' || type === 'e') out = text(value);
         else if (type === 'd') out = value.replace('T', ' ').slice(0, 16);
-        else out = number(value, cellFormats[Number(attribute(c[1] || '', 's') || 0)], from1904);
+        else out = showNumber(value, cellFormats[Number(attribute(c[1] || '', 's') || 0)], from1904);
         row.push(out);
       }
       while (row.length && row[row.length - 1] === '') row.pop();
@@ -107,4 +107,4 @@ async function readSheets(file, maxRows) {
   return sheets;
 }
 
-module.exports = { readSheets };
+module.exports = { readSheets, showNumber };
